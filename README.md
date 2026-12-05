@@ -17,6 +17,7 @@ Release binaries are built automatically by GitHub Actions and include GitHub Ar
 
 * Launch Gakuen Idolmaster without manually starting DMM GAME PLAYER beforehand
 * Reuse the existing DMM GAME PLAYER login session
+* Report the installed DMM GAME PLAYER version to the launch API
 * Optional HTTP or SOCKS5h proxy for the DMM launch API
 * Automatically locate a standard DMM GAME PLAYER installation
 * Show actionable error dialogs when something goes wrong
@@ -26,7 +27,7 @@ Release binaries are built automatically by GitHub Actions and include GitHub Ar
 ## Requirements
 
 * Windows
-* DMM GAME PLAYER installed
+* DMM GAME PLAYER installed in the default folder, or `dmm_path` configured
 * Signed in to DMM GAME PLAYER
 * Gakuen Idolmaster installed and up to date
 
@@ -36,18 +37,19 @@ Release binaries are built automatically by GitHub Actions and include GitHub Ar
 2. Optionally, copy [`example_cfg.toml`](example_cfg.toml) to `config.toml` in the same directory.
 3. Run `gkms_fl.exe`.
 
-No configuration file is required if you are in japan.
+No configuration file is required in Japan.
 
 If `config.toml` is missing, or if `dmm_proxy` / `dmm_path` are omitted, the launcher will:
 
 * connect to DMM directly;
-* look for `DMMGamePlayer.exe` in the default `%PROGRAMFILES%` installation path.
+* look for `DMMGamePlayer.exe` in the default `%PROGRAMFILES%` installation path;
+* report the installed DMM GAME PLAYER version to the launch API.
 
 If the game cannot be launched directly, an error dialog will explain the problem. When appropriate, the dialog provides an option to open the official DMM GAME PLAYER, for example when the game needs an update or your DMM session needs to be refreshed.
 
 ## Scope and Limitations
 
-`gkms_fl` is intentionally limited to launching an already installed and playable game(gakumas).
+`gkms_fl` is intentionally limited to launching an already installed and playable game (Gakumas).
 
 It does **not**:
 
@@ -57,7 +59,7 @@ It does **not**:
 * replace the official DMM GAME PLAYER for account management;
 * launch DRM-protected titles that require the official client.
 
-When one of these operations is required, open the official DMM GAME PLAYER and handle them manully.
+When one of these operations is required, open the official DMM GAME PLAYER and handle them manually.
 
 ## Configuration
 
@@ -106,17 +108,20 @@ dmm_path = "C:\\Program Files\\DMMGamePlayer\\DMMGamePlayer.exe"
 
 Leave it empty or omit it to use the default installation path under `%PROGRAMFILES%`.
 
-### `client_version`
+`gkms_fl` also reads the installed DMM GAME PLAYER version from this executable. If DMM GAME PLAYER is installed in a custom folder, set `dmm_path` so the correct version is reported to DMM.
 
-Optional DMM GAME PLAYER version reported to the launch API. Leave it empty or omit it to use the version built into `gkms_fl`.
+### DMM GAME PLAYER version
 
-DMM rejects clients older than the version it requires (`result_code` 912). `gkms_fl` is updated when DMM raises that requirement, but if a new release is rejected before an update is available, set this to the installed DMM GAME PLAYER version:
+`gkms_fl` reads the version from `DMMGamePlayer.exe` and reports it to the launch API. No setting is required.
 
-```toml
-client_version = "5.5.28"
+If the executable or its version resource cannot be read, `gkms_fl` falls back to the built-in version compiled into this release. The fallback follows `gkms_fl` releases, so it can be older than the installed DMM GAME PLAYER. The launcher log records which version was used:
+
+```text
+dmm client_version 5.5.28 from C:\Program Files\DMMGamePlayer\DMMGamePlayer.exe
+dmm client_version 5.5.28 (fallback: DMMGamePlayer.exe not found)
 ```
 
-Use the numeric version shown by DMM GAME PLAYER, not the version of `gkms_fl`.
+DMM rejects clients older than the version it requires (`result_code` 912). If that happens, open DMM GAME PLAYER and let it update. If DMM GAME PLAYER is installed in a custom folder, also set `dmm_path` so `gkms_fl` can read the updated version.
 
 ## Acknowledgements
 

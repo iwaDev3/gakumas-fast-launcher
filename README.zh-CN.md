@@ -17,6 +17,7 @@
 
 * 无需事先手动启动 DMM GAME PLAYER，即可启动《学园偶像大师》
 * 复用现有的 DMM GAME PLAYER 登录会话
+* 自动读取并向启动 API 报告已安装的 DMM GAME PLAYER 版本
 * 可为 DMM 启动 API 配置 HTTP 或 SOCKS5h 代理
 * 自动查找按默认方式安装的 DMM GAME PLAYER
 * 出错时显示包含处理建议的对话框
@@ -26,7 +27,7 @@
 ## 运行要求
 
 * Windows
-* 已安装 DMM GAME PLAYER
+* DMM GAME PLAYER 安装在默认目录，或已配置 `dmm_path`
 * 已登录 DMM GAME PLAYER
 * 已安装《学园偶像大师》并更新至最新版本
 
@@ -41,7 +42,8 @@
 如果没有 `config.toml`，或者未设置 `dmm_proxy` / `dmm_path`，启动器将：
 
 * 直接连接 DMM；
-* 在 `%PROGRAMFILES%` 下的默认安装路径中查找 `DMMGamePlayer.exe`。
+* 在 `%PROGRAMFILES%` 下的默认安装路径中查找 `DMMGamePlayer.exe`；
+* 向启动 API 报告已安装的 DMM GAME PLAYER 版本。
 
 如果无法直接启动游戏，错误对话框会说明原因。适当情况下，对话框会提供打开官方 DMM GAME PLAYER 的选项，例如游戏需要更新或需要重新登录 DMM 时。
 
@@ -106,17 +108,20 @@ dmm_path = "C:\\Program Files\\DMMGamePlayer\\DMMGamePlayer.exe"
 
 留空或省略此项，将使用 `%PROGRAMFILES%` 下的默认安装路径。
 
-### `client_version`
+`gkms_fl` 还会从此可执行文件读取已安装的 DMM GAME PLAYER 版本。如果 DMM GAME PLAYER 安装在自定义目录，请设置 `dmm_path`，以便向 DMM 报告正确的版本。
 
-可选：向启动 API 报告的 DMM GAME PLAYER 版本。留空或省略时，使用 `gkms_fl` 内置的版本。
+### DMM GAME PLAYER 版本
 
-DMM 会拒绝低于其要求版本的客户端（`result_code` 912）。当 DMM 提高版本要求时，`gkms_fl` 会跟进更新；如果在更新发布前就被拒绝，可将此项设为已安装的 DMM GAME PLAYER 版本：
+`gkms_fl` 会从 `DMMGamePlayer.exe` 读取版本并报告给启动 API，无需额外设置。
 
-```toml
-client_version = "5.5.28"
+如果无法找到该可执行文件或读取其版本信息，`gkms_fl` 会回退到本次发布内置的版本。内置回退版本随 `gkms_fl` 发布更新，因此可能比已安装的 DMM GAME PLAYER 旧。日志会记录实际使用的版本：
+
+```text
+dmm client_version 5.5.28 from C:\Program Files\DMMGamePlayer\DMMGamePlayer.exe
+dmm client_version 5.5.28 (fallback: DMMGamePlayer.exe not found)
 ```
 
-请填写 DMM GAME PLAYER 的数字版本，而不是 `gkms_fl` 的版本。
+DMM 会拒绝低于其要求版本的客户端（`result_code` 912）。遇到此错误时，请打开 DMM GAME PLAYER 让它自动更新。如果 DMM GAME PLAYER 安装在自定义目录，还请设置 `dmm_path`，以便 `gkms_fl` 读取更新后的版本。
 
 ## 致谢
 

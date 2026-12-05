@@ -30,23 +30,10 @@ fn handle_error(e: &gkmasfl::error::Error) {
     show(&e.user_message());
 }
 
-#[cfg(windows)]
 fn confirm_open_dgp(msg: &str) -> bool {
     gkmasfl::ui::confirm_open_dgp(msg)
 }
 
-#[cfg(not(windows))]
-fn confirm_open_dgp(_msg: &str) -> bool {
-    false
-}
-
-#[cfg(windows)]
 fn show(msg: &str) {
     gkmasfl::ui::error(msg);
-}
-
-#[cfg(not(windows))]
-fn show(msg: &str) {
-    eprintln!("{msg}");
-    std::process::exit(1);
 }

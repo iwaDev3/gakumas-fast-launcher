@@ -84,14 +84,7 @@ fn write_line(level: &str, msg: &str) {
 }
 
 fn report_write_failure(message: &str) {
-    #[cfg(windows)]
     crate::ui::warning(message);
-
-    #[cfg(not(windows))]
-    {
-        let mut stderr = std::io::stderr().lock();
-        let _ = writeln!(stderr, "{message}");
-    }
 }
 
 fn timestamp() -> String {

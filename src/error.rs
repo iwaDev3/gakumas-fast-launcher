@@ -66,8 +66,6 @@ pub enum Error {
     VersionMismatch { local: String, latest: String },
     #[error("DMM requires a newer DMM GAME PLAYER result_code={result_code}")]
     ClientVersionRejected { result_code: i64, detail: String },
-    #[error("client_version invalid: {value}")]
-    ClientVersionInvalid { value: String },
     #[error("DRM token unsupported")]
     DrmUnsupported,
     #[error("exe missing: {}", .0.display())]
@@ -207,7 +205,7 @@ impl Error {
             }
             Error::GameTypeUnsupported(ty) => {
                 format!(
-                    "This Gakuen Idolmaster installation uses an unsupported game type: {ty}\n\nSupported types:\nGCL, ACL, AMAIN, GMAIN\n\nWhat to do:\nUpdate gkms_fl. If the problem continues, repair the game in DMM GAME PLAYER."
+                    "This Gakuen Idolmaster installation uses an unsupported game type: {ty}\n\nSupported types:\nGCL, ACL\n\nWhat to do:\nUpdate gkms_fl. If the problem continues, repair the game in DMM GAME PLAYER."
                 )
             }
             Error::TokenExpired => {
@@ -239,12 +237,7 @@ impl Error {
                     dmm_message
                 };
                 format!(
-                    "DMM no longer accepts the DMM GAME PLAYER version that gkms_fl reports.\n\nWhat to do:\n1. Update gkms_fl to the latest release, then retry.\n2. If you already have the latest release, open DMM GAME PLAYER so it updates itself, then set client_version in config.toml beside gkms_fl.exe to the installed DMM GAME PLAYER version and retry.\n\nExample:\nclient_version = \"5.5.28\"\n\nDMM result code: {result_code}\nDMM message: {dmm_message}\n\nMore details are in {log_file} beside gkms_fl.exe."
-                )
-            }
-            Error::ClientVersionInvalid { value } => {
-                format!(
-                    "The client_version value in config.toml is not a DMM GAME PLAYER version.\n\nValue:\n{value}\n\nWhat to do:\nUse the version shown by DMM GAME PLAYER, for example:\nclient_version = \"5.5.28\"\n\nRemove client_version or leave it empty to use the version built into gkms_fl."
+                    "DMM GAME PLAYER must be updated before the game can start.\n\nDMM rejected the DMM GAME PLAYER version reported by gkms_fl as outdated.\n\nWhat to do:\n1. Open DMM GAME PLAYER and let it update itself.\n2. Close DMM GAME PLAYER, then retry gkms_fl.\n3. If DMM GAME PLAYER is installed in a custom folder, set dmm_path in config.toml beside gkms_fl.exe so gkms_fl reads the installed version.\n\nThe reported version is recorded in {log_file} beside gkms_fl.exe.\n\nDMM result code: {result_code}\nDMM message: {dmm_message}"
                 )
             }
             Error::DrmUnsupported => {

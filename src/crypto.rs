@@ -5,7 +5,6 @@ use zeroize::Zeroizing;
 
 type V10Parts<'a> = (&'a [u8], &'a [u8], &'a [u8]);
 
-#[cfg(any(windows, test))]
 unsafe fn zeroize_raw_buffer(data: *mut u8, len: usize) {
     if data.is_null() || len == 0 {
         return;
@@ -15,12 +14,10 @@ unsafe fn zeroize_raw_buffer(data: *mut u8, len: usize) {
     bytes.zeroize();
 }
 
-#[cfg(windows)]
 struct DpapiOutput {
     blob: windows::Win32::Security::Cryptography::CRYPT_INTEGER_BLOB,
 }
 
-#[cfg(windows)]
 impl DpapiOutput {
     fn new() -> Self {
         Self {
@@ -46,7 +43,6 @@ impl DpapiOutput {
     }
 }
 
-#[cfg(windows)]
 impl Drop for DpapiOutput {
     fn drop(&mut self) {
         if self.blob.pbData.is_null() {
@@ -123,7 +119,6 @@ fn decrypt_aes128(
         .map_err(|_| Error::AuthDecryptFailed)
 }
 
-#[cfg(windows)]
 pub fn dpapi_unprotect(data: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
     use windows::Win32::Security::Cryptography::{
         CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptUnprotectData,

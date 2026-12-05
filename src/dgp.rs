@@ -107,16 +107,8 @@ pub fn read_os_crypt_key(local_state: &Path) -> Result<Zeroizing<Vec<u8>>, Error
     Ok(key)
 }
 
-#[cfg(windows)]
 fn unprotect_os_crypt_key(payload: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
     crypto::dpapi_unprotect(payload)
-}
-
-#[cfg(not(windows))]
-fn unprotect_os_crypt_key(_payload: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
-    Err(Error::DpapiFailed {
-        detail: "DPAPI is only available on Windows".into(),
-    })
 }
 
 pub fn parse_access_token(bytes: &[u8]) -> Result<Zeroizing<String>, Error> {

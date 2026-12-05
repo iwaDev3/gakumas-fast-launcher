@@ -22,7 +22,7 @@ const FONT_POINT_SIZE: u16 = 12;
 const WRAP_COLUMN: usize = 58;
 const LINE_HEIGHT: i16 = 8;
 const MIN_TEXT_HEIGHT: i16 = 32;
-const MAX_TEXT_LINES: usize = 20;
+const MAX_TEXT_LINES: usize = 30;
 
 const BUTTON_CLASS: u16 = 0x0080;
 const STATIC_CLASS: u16 = 0x0082;
@@ -322,6 +322,27 @@ impl DialogTemplate {
 fn estimated_text_lines(message: &str) -> usize {
     message
         .split('\n')
-        .map(|line| line.chars().count().max(1).div_ceil(WRAP_COLUMN))
+        .map(|line| {
+            // Dialog units count a CJK character as roughly two Latin characters.
+            let columns: usize = line
+                .chars()
+                .map(|ch| if ch.is_ascii() { 1 } else { 2 })
+                .sum();
+            columns.max(1).div_ceil(WRAP_COLUMN)
+        })
         .sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn estimates_wrapped_lines() {
+        assert_eq!(estimated_text_lines(""), 1);
+        assert_eq!(estimated_text_lines(&"a".repeat(WRAP_COLUMN)), 1);
+        assert_eq!(estimated_text_lines(&"a".repeat(WRAP_COLUMN + 1)), 2);
+        assert_eq!(estimated_text_lines(&"あ".repeat(WRAP_COLUMN / 2)), 1);
+        assert_eq!(estimated_text_lines("a\nb"), 2);
+    }
 }

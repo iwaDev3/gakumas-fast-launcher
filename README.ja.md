@@ -16,6 +16,7 @@ DMM GAME PLAYER版の「学園アイドルマスター（学マス）」を起�
 
 * DMM GAME PLAYERを事前に手動で起動せずに「学園アイドルマスター」を起動
 * 既存のDMM GAME PLAYERログインセッションを再利用
+* インストール済みのDMM GAME PLAYERのバージョンを読み取り、起動APIに報告
 * DMM起動API用のHTTPまたはSOCKS5hプロキシを任意で設定可能
 * 標準の場所にインストールされたDMM GAME PLAYERを自動検出
 * 問題が発生した場合に、対処方法が分かるエラーダイアログを表示
@@ -25,7 +26,7 @@ DMM GAME PLAYER版の「学園アイドルマスター（学マス）」を起�
 ## 動作要件
 
 * Windows
-* DMM GAME PLAYERがインストール済みであること
+* DMM GAME PLAYERが標準フォルダにインストール済み、または`dmm_path`を設定済みであること
 * DMM GAME PLAYERにログイン済みであること
 * 「学園アイドルマスター」がインストール済みで、最新の状態であること
 
@@ -41,6 +42,7 @@ DMM GAME PLAYER版の「学園アイドルマスター（学マス）」を起�
 
 * DMMへ直接接続します。
 * デフォルトの`%PROGRAMFILES%`インストールパスから`DMMGamePlayer.exe`を探します。
+* インストール済みのDMM GAME PLAYERのバージョンを起動APIに報告します。
 
 ゲームを直接起動できない場合は、エラーダイアログに原因が表示されます。ゲームの更新やDMMへの再ログインが必要な場合など、状況に応じて公式DMM GAME PLAYERを開くこともできます。
 
@@ -105,17 +107,20 @@ dmm_path = "C:\\Program Files\\DMMGamePlayer\\DMMGamePlayer.exe"
 
 空にするか項目自体を省略すると、`%PROGRAMFILES%`以下のデフォルトインストールパスを使用します。
 
-### `client_version`
+`gkms_fl`はこの実行ファイルからインストール済みのDMM GAME PLAYERのバージョンも読み取ります。DMM GAME PLAYERをカスタムフォルダにインストールしている場合は、正しいバージョンをDMMに報告できるよう`dmm_path`を設定してください。
 
-起動APIに報告するDMM GAME PLAYERのバージョン（任意）。空にするか項目自体を省略すると、`gkms_fl`に組み込まれたバージョンを使用します。
+### DMM GAME PLAYERのバージョン
 
-DMMは要求するバージョンより古いクライアントを拒否します（`result_code` 912）。DMMが要求を引き上げたときは`gkms_fl`も更新されますが、更新の公開前に拒否された場合は、インストール済みのDMM GAME PLAYERのバージョンを指定してください。
+`gkms_fl`は`DMMGamePlayer.exe`からバージョンを読み取り、起動APIに報告します。設定は不要です。
 
-```toml
-client_version = "5.5.28"
+実行ファイルまたはそのバージョン情報を読み取れない場合は、このリリースに組み込まれたバージョンにフォールバックします。組み込みのフォールバックは`gkms_fl`のリリースに合わせて更新されるため、インストール済みのDMM GAME PLAYERより古い場合があります。実際に使用したバージョンはログに記録されます。
+
+```text
+dmm client_version 5.5.28 from C:\Program Files\DMMGamePlayer\DMMGamePlayer.exe
+dmm client_version 5.5.28 (fallback: DMMGamePlayer.exe not found)
 ```
 
-`gkms_fl`のバージョンではなく、DMM GAME PLAYERの数字のバージョンを指定します。
+DMMは要求するバージョンより古いクライアントを拒否します（`result_code` 912）。このエラーが発生した場合は、DMM GAME PLAYERを開いて自己更新させてください。DMM GAME PLAYERをカスタムフォルダにインストールしている場合は、`dmm_path`も設定して、更新後のバージョンを`gkms_fl`が読み取れるようにしてください。
 
 ## 謝辞
 

@@ -42,6 +42,9 @@ jobs:
             i686-pc-windows-msvc `
             aarch64-pc-windows-msvc
 
+      - name: Cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
       - name: Show build environment
         shell: pwsh
         run: |
@@ -95,12 +98,6 @@ jobs:
           if ($tag -ne $expectedTag) {
             throw "Git tag '$tag' does not match Cargo.toml version '$version'. Expected '$expectedTag'."
           }
-
-      # Run native Windows tests again before publishing.
-      - name: Test
-        shell: pwsh
-        run: |
-          cargo test --locked --all-targets
 
       - name: Build release binaries
         shell: pwsh

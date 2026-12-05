@@ -3,16 +3,12 @@ use crate::device;
 use crate::dgp;
 use crate::diag;
 use crate::dmm;
+use crate::dmm_version;
 use crate::error::Error;
 use crate::spawn;
 
 pub(crate) fn versions_match(local: &str, latest: &str) -> bool {
     local == latest
-}
-
-/// The DMM GAME PLAYER version reported to the launch API.
-pub(crate) fn client_version(cfg: &config::Config) -> &str {
-    cfg.client_version.as_deref().unwrap_or(dmm::CLIENT_VERSION)
 }
 
 pub fn run() -> Result<(), Error> {
@@ -70,18 +66,39 @@ fn run_inner() -> Result<(), Error> {
         device.mac_address, device.hdd_serial, device.motherboard
     ));
 
-    let client_version = client_version(&cfg);
-    match cfg.client_version.as_deref() {
-        Some(v) => diag::info(&format!("client_version {v} (config)")),
-        None => diag::info(&format!("client_version {client_version} (built-in)")),
-    }
+    let client_version = match spawn::resolve_dgp_path(cfg.dmm_path.as_deref()) {
+        Some(exe) => match dmm_version::installed_version(&exe) {
+            Some(version) => {
+                diag::info(&format!(
+                    "dmm client_version {version} from {}",
+                    exe.display()
+                ));
+                version
+            }
+            None => {
+                diag::info(&format!(
+                    "dmm client_version {} (fallback: could not read version from {})",
+                    dmm::FALLBACK_CLIENT_VERSION,
+                    exe.display()
+                ));
+                dmm::FALLBACK_CLIENT_VERSION.to_string()
+            }
+        },
+        None => {
+            diag::info(&format!(
+                "dmm client_version {} (fallback: DMMGamePlayer.exe not found)",
+                dmm::FALLBACK_CLIENT_VERSION
+            ));
+            dmm::FALLBACK_CLIENT_VERSION.to_string()
+        }
+    };
 
     let launch = dmm::post_launch(
         &token,
         &install.game_type,
         &device,
         cfg.dmm_proxy.as_deref(),
-        client_version,
+        &client_version,
     )?;
     drop(token);
     diag::info(&format!(
@@ -115,13 +132,5 @@ mod tests {
         assert!(versions_match("1.0.0", "1.0.0"));
         assert!(!versions_match("1.0.0", "1.0.1"));
         assert!(!versions_match("1.10.1", "1.10.10"));
-    }
-
-    #[test]
-    fn client_version_prefers_config() {
-        let mut cfg = config::Config::default();
-        assert_eq!(client_version(&cfg), dmm::CLIENT_VERSION);
-        cfg.client_version = Some("5.6.1".into());
-        assert_eq!(client_version(&cfg), "5.6.1");
     }
 }

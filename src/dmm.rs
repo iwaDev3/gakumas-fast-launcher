@@ -8,16 +8,21 @@ use zeroize::Zeroizing;
 
 pub const PRODUCT_ID: &str = "gakumas";
 pub const FALLBACK_EXE: &str = "gakumas.exe";
-pub const API_ORIGIN: &str = "https://apidgp-gameplayer.games.dmm.com";
 pub const LAUNCH_CL: &str = "https://apidgp-gameplayer.games.dmm.com/v5/r2/launch/cl";
-pub const LAUNCH_PKG: &str = "https://apidgp-gameplayer.games.dmm.com/v5/r2/launch/pkg";
 pub const CLIENT_APP: &str = "DMMGamePlayer5";
-/// DMM GAME PLAYER version this launcher claims to be.
+/// DMM GAME PLAYER version used only when the installed client cannot be found
+/// or has no readable version resource.
 ///
-/// DMM rejects clients older than the version it requires with result code 912,
-/// so this must follow the official release. `tools/dgp_version.py` keeps it current.
-pub const CLIENT_VERSION: &str = "5.5.28";
-/// Electron version bundled with [`CLIENT_VERSION`], reported in the User-Agent.
+/// The normal path reads the version from `DMMGamePlayer.exe` at runtime, so
+/// this value does not have to follow every DMM GAME PLAYER release. Update it
+/// with releases so installations in custom folders without `dmm_path` still
+/// report a reasonably current version.
+pub const FALLBACK_CLIENT_VERSION: &str = "5.5.28";
+/// Electron version reported in the User-Agent of the official client.
+///
+/// The launch API validates `Client-Version` (the installed DMM GAME PLAYER
+/// version), not this value. Update it only when the official client changes
+/// Electron and DMM starts checking the User-Agent.
 pub const ELECTRON_VERSION: &str = "45.3.3";
 pub const GAME_OS: &str = "win";
 pub const LAUNCH_TYPE: &str = "LIB";
@@ -29,18 +34,6 @@ pub const RESULT_CLIENT_VERSION: i64 = 912;
 
 pub fn user_agent(client_version: &str) -> String {
     format!("DMMGamePlayer5-Win/{client_version} Electron/{ELECTRON_VERSION}")
-}
-
-/// True for the `major.minor.patch` form DMM uses for its client versions.
-pub fn is_valid_client_version(value: &str) -> bool {
-    let mut parts = 0;
-    for part in value.split('.') {
-        if part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()) {
-            return false;
-        }
-        parts += 1;
-    }
-    parts >= 2
 }
 
 #[derive(Serialize)]
@@ -86,7 +79,6 @@ pub struct LaunchOk {
 fn launch_url(game_type: &str) -> Result<&'static str, Error> {
     match game_type {
         "GCL" | "ACL" => Ok(LAUNCH_CL),
-        "AMAIN" | "GMAIN" => Ok(LAUNCH_PKG),
         other => Err(Error::GameTypeUnsupported(other.to_string())),
     }
 }
@@ -233,11 +225,11 @@ mod tests {
     fn launch_url_dispatch() {
         assert_eq!(launch_url("GCL").unwrap(), LAUNCH_CL);
         assert_eq!(launch_url("ACL").unwrap(), LAUNCH_CL);
-        assert_eq!(launch_url("AMAIN").unwrap(), LAUNCH_PKG);
-        assert_eq!(launch_url("GMAIN").unwrap(), LAUNCH_PKG);
-        match launch_url("XXX") {
-            Err(Error::GameTypeUnsupported(ty)) => assert_eq!(ty, "XXX"),
-            other => panic!("expected GameTypeUnsupported, got {other:?}"),
+        for unsupported in ["AMAIN", "GMAIN", "XXX"] {
+            match launch_url(unsupported) {
+                Err(Error::GameTypeUnsupported(ty)) => assert_eq!(ty, unsupported),
+                other => panic!("expected GameTypeUnsupported, got {other:?}"),
+            }
         }
     }
 
@@ -393,24 +385,12 @@ mod tests {
     #[test]
     fn user_agent_reports_client_and_electron_versions() {
         assert_eq!(
-            user_agent(CLIENT_VERSION),
-            format!("DMMGamePlayer5-Win/{CLIENT_VERSION} Electron/{ELECTRON_VERSION}")
+            user_agent("5.5.28"),
+            format!("DMMGamePlayer5-Win/5.5.28 Electron/{ELECTRON_VERSION}")
         );
         assert_eq!(
             user_agent("5.6.0"),
             "DMMGamePlayer5-Win/5.6.0 Electron/45.3.3"
         );
-    }
-
-    #[test]
-    fn client_version_shape() {
-        for valid in ["5.5.28", "5.5", "10.0.0"] {
-            assert!(is_valid_client_version(valid), "{valid}");
-        }
-        for invalid in ["", "5", ".5.5", "5..5", "5.5.28 ", "5.5.28-beta", "v5.5.28"] {
-            assert!(!is_valid_client_version(invalid), "{invalid}");
-        }
-        assert!(is_valid_client_version(CLIENT_VERSION));
-        assert!(is_valid_client_version(ELECTRON_VERSION));
     }
 }

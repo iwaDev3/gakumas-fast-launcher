@@ -1,7 +1,6 @@
 use crate::error::Error;
 use std::path::Path;
 
-#[cfg(any(windows, test))]
 fn append_win_arg(cmd: &mut String, arg: &str) {
     if !cmd.is_empty() {
         cmd.push(' ');
@@ -36,7 +35,6 @@ fn append_win_arg(cmd: &mut String, arg: &str) {
     }
 }
 
-#[cfg(any(windows, test))]
 fn encode_win_args(args: &[&str]) -> String {
     let mut encoded = String::new();
     for arg in args {
@@ -45,7 +43,6 @@ fn encode_win_args(args: &[&str]) -> String {
     encoded
 }
 
-#[cfg(any(windows, test))]
 fn create_process_command_line(exe: &Path, parameters: &str) -> String {
     let mut command_line = format!("\"{}\"", exe.display());
     if !parameters.is_empty() {
@@ -127,18 +124,8 @@ pub fn spawn_dgp(dmm_proxy: Option<&str>, dmm_exe: Option<&str>) -> Result<(), E
             .map(crate::config::redact_proxy)
             .unwrap_or_else(|| "none".into())
     ));
-    #[cfg(windows)]
-    {
-        let parameters = encode_win_args(&args);
-        spawn_windows(&exe, cwd, &parameters, false)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (args, cwd);
-        Err(Error::SpawnFailed {
-            detail: "DMM GAME PLAYER process creation is only supported on Windows".into(),
-        })
-    }
+    let parameters = encode_win_args(&args);
+    spawn_windows(&exe, cwd, &parameters, false)
 }
 
 pub fn spawn_game(
@@ -164,20 +151,9 @@ pub fn spawn_game(
         execute_args.len(),
         install_dir.display()
     ));
-    #[cfg(windows)]
-    {
-        spawn_windows(&exe, install_dir, execute_args, is_administrator)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (execute_args, is_administrator);
-        Err(Error::SpawnFailed {
-            detail: "game process creation is only supported on Windows".into(),
-        })
-    }
+    spawn_windows(&exe, install_dir, execute_args, is_administrator)
 }
 
-#[cfg(windows)]
 fn spawn_windows(
     exe: &Path,
     install_dir: &Path,
