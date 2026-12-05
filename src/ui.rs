@@ -154,6 +154,25 @@ unsafe extern "system" fn dialog_proc(
     }
 }
 
+#[derive(Clone, Copy)]
+struct ControlRect {
+    x: i16,
+    y: i16,
+    width: i16,
+    height: i16,
+}
+
+impl ControlRect {
+    const fn new(x: i16, y: i16, width: i16, height: i16) -> Self {
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+}
+
 struct DialogTemplate {
     storage: Vec<u32>,
     byte_len: usize,
@@ -193,20 +212,14 @@ impl DialogTemplate {
 
         template.push_control(
             WS_CHILD.0 | WS_VISIBLE.0 | SS_ICON,
-            DIALOG_MARGIN,
-            DIALOG_MARGIN,
-            ICON_SIZE,
-            ICON_SIZE,
+            ControlRect::new(DIALOG_MARGIN, DIALOG_MARGIN, ICON_SIZE, ICON_SIZE),
             ICON_ID as u16,
             STATIC_CLASS,
             "",
         );
         template.push_control(
             WS_CHILD.0 | WS_VISIBLE.0 | SS_NOPREFIX,
-            MESSAGE_X,
-            DIALOG_MARGIN,
-            MESSAGE_WIDTH,
-            text_height,
+            ControlRect::new(MESSAGE_X, DIALOG_MARGIN, MESSAGE_WIDTH, text_height),
             MESSAGE_ID as u16,
             STATIC_CLASS,
             message,
@@ -216,10 +229,7 @@ impl DialogTemplate {
         match buttons {
             DialogButtons::Ok => template.push_control(
                 WS_CHILD.0 | WS_VISIBLE.0 | WS_TABSTOP.0 | BS_DEFPUSHBUTTON as u32,
-                right_button_x,
-                button_y,
-                BUTTON_WIDTH,
-                BUTTON_HEIGHT,
+                ControlRect::new(right_button_x, button_y, BUTTON_WIDTH, BUTTON_HEIGHT),
                 IDOK.0 as u16,
                 BUTTON_CLASS,
                 "OK",
@@ -228,20 +238,14 @@ impl DialogTemplate {
                 let left_button_x = right_button_x - BUTTON_GAP - BUTTON_WIDTH;
                 template.push_control(
                     WS_CHILD.0 | WS_VISIBLE.0 | WS_TABSTOP.0 | BS_DEFPUSHBUTTON as u32,
-                    left_button_x,
-                    button_y,
-                    BUTTON_WIDTH,
-                    BUTTON_HEIGHT,
+                    ControlRect::new(left_button_x, button_y, BUTTON_WIDTH, BUTTON_HEIGHT),
                     IDYES.0 as u16,
                     BUTTON_CLASS,
                     "Yes",
                 );
                 template.push_control(
                     WS_CHILD.0 | WS_VISIBLE.0 | WS_TABSTOP.0 | BS_PUSHBUTTON as u32,
-                    right_button_x,
-                    button_y,
-                    BUTTON_WIDTH,
-                    BUTTON_HEIGHT,
+                    ControlRect::new(right_button_x, button_y, BUTTON_WIDTH, BUTTON_HEIGHT),
                     IDNO.0 as u16,
                     BUTTON_CLASS,
                     "No",
@@ -255,24 +259,14 @@ impl DialogTemplate {
         self.storage.as_ptr().cast()
     }
 
-    fn push_control(
-        &mut self,
-        style: u32,
-        x: i16,
-        y: i16,
-        width: i16,
-        height: i16,
-        id: u16,
-        class: u16,
-        text: &str,
-    ) {
+    fn push_control(&mut self, style: u32, rect: ControlRect, id: u16, class: u16, text: &str) {
         self.align_to_u32();
         self.push_u32(style);
         self.push_u32(0);
-        self.push_i16(x);
-        self.push_i16(y);
-        self.push_i16(width);
-        self.push_i16(height);
+        self.push_i16(rect.x);
+        self.push_i16(rect.y);
+        self.push_i16(rect.width);
+        self.push_i16(rect.height);
         self.push_u16(id);
         self.push_u16(0xffff);
         self.push_u16(class);
@@ -281,7 +275,7 @@ impl DialogTemplate {
     }
 
     fn align_to_u32(&mut self) {
-        if self.byte_len % 4 != 0 {
+        if !self.byte_len.is_multiple_of(4) {
             self.push_u16(0);
         }
     }
@@ -313,7 +307,10 @@ impl DialogTemplate {
     }
 
     fn push_u32(&mut self, value: u32) {
-        assert_eq!(self.byte_len % 4, 0, "u32 template field is unaligned");
+        assert!(
+            self.byte_len.is_multiple_of(4),
+            "u32 template field is unaligned"
+        );
         self.storage.push(value);
         self.byte_len += 4;
     }
