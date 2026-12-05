@@ -106,6 +106,18 @@ dmm_path = "C:\\Program Files\\DMMGamePlayer\\DMMGamePlayer.exe"
 
 Leave it empty or omit it to use the default installation path under `%PROGRAMFILES%`.
 
+### `client_version`
+
+Optional DMM GAME PLAYER version reported to the launch API. Leave it empty or omit it to use the version built into `gkms_fl`.
+
+DMM rejects clients older than the version it requires (`result_code` 912). `gkms_fl` is updated when DMM raises that requirement, but if a new release is rejected before an update is available, set this to the installed DMM GAME PLAYER version:
+
+```toml
+client_version = "5.5.28"
+```
+
+Use the numeric version shown by DMM GAME PLAYER, not the version of `gkms_fl`.
+
 ## Acknowledgements
 
 This project was heavily inspired by [DMMGamePlayerFastLauncher](https://github.com/fa0311/DMMGamePlayerFastLauncher) by fa0311.

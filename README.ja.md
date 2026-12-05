@@ -105,6 +105,18 @@ dmm_path = "C:\\Program Files\\DMMGamePlayer\\DMMGamePlayer.exe"
 
 空にするか項目自体を省略すると、`%PROGRAMFILES%`以下のデフォルトインストールパスを使用します。
 
+### `client_version`
+
+起動APIに報告するDMM GAME PLAYERのバージョン（任意）。空にするか項目自体を省略すると、`gkms_fl`に組み込まれたバージョンを使用します。
+
+DMMは要求するバージョンより古いクライアントを拒否します（`result_code` 912）。DMMが要求を引き上げたときは`gkms_fl`も更新されますが、更新の公開前に拒否された場合は、インストール済みのDMM GAME PLAYERのバージョンを指定してください。
+
+```toml
+client_version = "5.5.28"
+```
+
+`gkms_fl`のバージョンではなく、DMM GAME PLAYERの数字のバージョンを指定します。
+
 ## 謝辞
 
 本プロジェクトは、fa0311による[DMMGamePlayerFastLauncher](https://github.com/fa0311/DMMGamePlayerFastLauncher)から多くの着想を得ています。

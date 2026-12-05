@@ -10,16 +10,38 @@ pub const PRODUCT_ID: &str = "gakumas";
 pub const FALLBACK_EXE: &str = "gakumas.exe";
 pub const API_ORIGIN: &str = "https://apidgp-gameplayer.games.dmm.com";
 pub const LAUNCH_CL: &str = "https://apidgp-gameplayer.games.dmm.com/v5/r2/launch/cl";
-pub const LAUNCH_PKG: &str = "https://apidgp-gameplayer.games.dmm.com/v5/launch/pkg";
+pub const LAUNCH_PKG: &str = "https://apidgp-gameplayer.games.dmm.com/v5/r2/launch/pkg";
 pub const CLIENT_APP: &str = "DMMGamePlayer5";
-pub const CLIENT_VERSION: &str = "5.3.25";
-pub const ELECTRON_VERSION: &str = "34.3.0";
-pub const USER_AGENT: &str = "DMMGamePlayer5-Win/5.3.25 Electron/34.3.0";
+/// DMM GAME PLAYER version this launcher claims to be.
+///
+/// DMM rejects clients older than the version it requires with result code 912,
+/// so this must follow the official release. `tools/dgp_version.py` keeps it current.
+pub const CLIENT_VERSION: &str = "5.5.28";
+/// Electron version bundled with [`CLIENT_VERSION`], reported in the User-Agent.
+pub const ELECTRON_VERSION: &str = "45.3.3";
 pub const GAME_OS: &str = "win";
 pub const LAUNCH_TYPE: &str = "LIB";
 pub const USER_OS: &str = "win";
 pub const RESULT_OK: i64 = 100;
 pub const RESULT_TOKEN: i64 = 203;
+/// The client version reported by the request is older than DMM supports.
+pub const RESULT_CLIENT_VERSION: i64 = 912;
+
+pub fn user_agent(client_version: &str) -> String {
+    format!("DMMGamePlayer5-Win/{client_version} Electron/{ELECTRON_VERSION}")
+}
+
+/// True for the `major.minor.patch` form DMM uses for its client versions.
+pub fn is_valid_client_version(value: &str) -> bool {
+    let mut parts = 0;
+    for part in value.split('.') {
+        if part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()) {
+            return false;
+        }
+        parts += 1;
+    }
+    parts >= 2
+}
 
 #[derive(Serialize)]
 pub struct LaunchRequest<'a> {
@@ -38,6 +60,9 @@ pub struct DmmEnvelope<T> {
     pub result_code: i64,
     pub data: Option<T>,
     pub error: Option<String>,
+    /// Message DMM sends when it requires a newer DMM GAME PLAYER (result code 912).
+    #[serde(default)]
+    pub force_update_msg: Option<String>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -50,6 +75,7 @@ pub struct LaunchData {
     pub drm_auth_token: Option<String>,
 }
 
+#[derive(Debug)]
 pub struct LaunchOk {
     pub exec_file_name: String,
     pub latest_version: String,
@@ -72,6 +98,21 @@ pub fn map_launch_envelope(env: DmmEnvelope<LaunchData>) -> Result<LaunchOk, Err
     }
     if err.to_ascii_lowercase().contains("authenticate device") {
         return Err(Error::DeviceAuthRequired);
+    }
+    if env.result_code == RESULT_CLIENT_VERSION {
+        let mut detail = String::new();
+        for part in [env.error.as_deref(), env.force_update_msg.as_deref()] {
+            if let Some(part) = part.map(str::trim).filter(|p| !p.is_empty()) {
+                if !detail.is_empty() {
+                    detail.push('\n');
+                }
+                detail.push_str(part);
+            }
+        }
+        return Err(Error::ClientVersionRejected {
+            result_code: env.result_code,
+            detail,
+        });
     }
     if (801..=803).contains(&env.result_code) {
         return Err(Error::AreaBlocked {
@@ -108,11 +149,15 @@ pub fn post_launch(
     game_type: &str,
     device: &DeviceFingerprint,
     dmm_proxy: Option<&str>,
+    client_version: &str,
 ) -> Result<LaunchOk, Error> {
     let url = launch_url(game_type)?;
-    crate::diag::info(&format!("dmm POST {url} game_type={game_type}"));
+    crate::diag::info(&format!(
+        "dmm POST {url} game_type={game_type} client_version={client_version}"
+    ));
+    let user_agent = user_agent(client_version);
     crate::diag::debug(&format!(
-        "dmm headers UA Client-App Client-Version actauth(len={}) Cookie=age_check_done=0",
+        "dmm headers UA actauth(len={}) Cookie=age_check_done=0",
         token.len()
     ));
     let proxy = match dmm_proxy {
@@ -136,9 +181,9 @@ pub fn post_launch(
     };
     let mut response = agent
         .post(url)
-        .header("User-Agent", USER_AGENT)
+        .header("User-Agent", user_agent.as_str())
         .header("Client-App", CLIENT_APP)
-        .header("Client-Version", CLIENT_VERSION)
+        .header("Client-Version", client_version)
         .header("Connection", "keep-alive")
         .header("Sec-Fetch-Site", "none")
         .header("Sec-Fetch-Mode", "no-cors")
@@ -158,9 +203,10 @@ pub fn post_launch(
         Error::LaunchParse
     })?;
     crate::diag::info(&format!(
-        "dmm result_code={} error={:?} has_data={}",
+        "dmm result_code={} error={:?} force_update_msg={:?} has_data={}",
         envelope.result_code,
         envelope.error.as_deref().unwrap_or(""),
+        envelope.force_update_msg.as_deref().unwrap_or(""),
         envelope.data.is_some()
     ));
     if let Some(data) = envelope.data.as_ref() {
@@ -205,14 +251,22 @@ mod tests {
         }
     }
 
+    fn envelope(
+        result_code: i64,
+        data: Option<LaunchData>,
+        error: Option<&str>,
+    ) -> DmmEnvelope<LaunchData> {
+        DmmEnvelope {
+            result_code,
+            data,
+            error: error.map(str::to_string),
+            force_update_msg: None,
+        }
+    }
+
     #[test]
     fn envelope_ok() {
-        let ok = map_launch_envelope(DmmEnvelope {
-            result_code: 100,
-            data: Some(data()),
-            error: None,
-        })
-        .unwrap();
+        let ok = map_launch_envelope(envelope(100, Some(data()), None)).unwrap();
         assert_eq!(ok.exec_file_name, "gakumas.exe");
         assert_eq!(&*ok.execute_args, "/viewer_id=a");
     }
@@ -220,11 +274,7 @@ mod tests {
     #[test]
     fn envelope_203_token_expired() {
         assert!(matches!(
-            map_launch_envelope(DmmEnvelope {
-                result_code: 203,
-                data: None,
-                error: None,
-            }),
+            map_launch_envelope(envelope(203, None, None)),
             Err(Error::TokenExpired)
         ));
     }
@@ -232,11 +282,7 @@ mod tests {
     #[test]
     fn envelope_e210012_token_expired() {
         assert!(matches!(
-            map_launch_envelope(DmmEnvelope {
-                result_code: 101,
-                data: None,
-                error: Some("E210012 token gone".into()),
-            }),
+            map_launch_envelope(envelope(101, None, Some("E210012 token gone"))),
             Err(Error::TokenExpired)
         ));
     }
@@ -244,13 +290,57 @@ mod tests {
     #[test]
     fn envelope_device_auth() {
         assert!(matches!(
-            map_launch_envelope(DmmEnvelope {
-                result_code: 100,
-                data: Some(data()),
-                error: Some("failed to authenticate device".into()),
-            }),
+            map_launch_envelope(envelope(
+                100,
+                Some(data()),
+                Some("failed to authenticate device")
+            )),
             Err(Error::DeviceAuthRequired)
         ));
+    }
+
+    #[test]
+    fn envelope_912_client_version() {
+        let message = "ご利用のDMM GAMES PLAYERは、バージョンが古くなっています。";
+        match map_launch_envelope(envelope(912, None, Some(message))) {
+            Err(Error::ClientVersionRejected {
+                result_code,
+                detail,
+            }) => {
+                assert_eq!(result_code, 912);
+                assert_eq!(detail, message);
+            }
+            other => panic!("expected ClientVersionRejected, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn envelope_912_force_update_msg() {
+        let mut env = envelope(912, None, None);
+        env.force_update_msg = Some("update required".into());
+        match map_launch_envelope(env) {
+            Err(Error::ClientVersionRejected { detail, .. }) => {
+                assert_eq!(detail, "update required");
+            }
+            other => panic!("expected ClientVersionRejected, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn envelope_912_without_message() {
+        match map_launch_envelope(envelope(912, None, None)) {
+            Err(Error::ClientVersionRejected { detail, .. }) => assert!(detail.is_empty()),
+            other => panic!("expected ClientVersionRejected, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn envelope_without_force_update_msg_parses() {
+        let env: DmmEnvelope<LaunchData> = serde_json::from_str(
+            r#"{"result_code":100,"data":{"exec_file_name":"gakumas.exe","latest_version":"1.10.1","execute_args":"","is_administrator":false},"error":null}"#,
+        )
+        .expect("parse");
+        assert!(env.force_update_msg.is_none());
     }
 
     #[test]
@@ -258,11 +348,7 @@ mod tests {
         let mut d = data();
         d.drm_auth_token = Some("x".into());
         assert!(matches!(
-            map_launch_envelope(DmmEnvelope {
-                result_code: 100,
-                data: Some(d),
-                error: None,
-            }),
+            map_launch_envelope(envelope(100, Some(d), None)),
             Err(Error::DrmUnsupported)
         ));
     }
@@ -271,34 +357,21 @@ mod tests {
     fn envelope_empty_exe_fallback() {
         let mut d = data();
         d.exec_file_name.clear();
-        let ok = map_launch_envelope(DmmEnvelope {
-            result_code: 100,
-            data: Some(d),
-            error: None,
-        })
-        .unwrap();
+        let ok = map_launch_envelope(envelope(100, Some(d), None)).unwrap();
         assert_eq!(ok.exec_file_name, FALLBACK_EXE);
     }
 
     #[test]
     fn envelope_missing_data() {
         assert!(matches!(
-            map_launch_envelope(DmmEnvelope {
-                result_code: 100,
-                data: None,
-                error: None,
-            }),
+            map_launch_envelope(envelope(100, None, None)),
             Err(Error::LaunchParse)
         ));
     }
 
     #[test]
     fn envelope_other_api() {
-        match map_launch_envelope(DmmEnvelope {
-            result_code: 500,
-            data: None,
-            error: Some("boom".into()),
-        }) {
+        match map_launch_envelope(envelope(500, None, Some("boom"))) {
             Err(Error::Api { result_code, error }) => {
                 assert_eq!(result_code, 500);
                 assert_eq!(error, "boom");
@@ -310,14 +383,34 @@ mod tests {
     #[test]
     fn envelope_area_blocked() {
         for code in [801_i64, 802, 803] {
-            match map_launch_envelope(DmmEnvelope {
-                result_code: code,
-                data: None,
-                error: None,
-            }) {
+            match map_launch_envelope(envelope(code, None, None)) {
                 Err(Error::AreaBlocked { result_code }) => assert_eq!(result_code, code),
                 _ => panic!("expected AreaBlocked({code})"),
             }
         }
+    }
+
+    #[test]
+    fn user_agent_reports_client_and_electron_versions() {
+        assert_eq!(
+            user_agent(CLIENT_VERSION),
+            format!("DMMGamePlayer5-Win/{CLIENT_VERSION} Electron/{ELECTRON_VERSION}")
+        );
+        assert_eq!(
+            user_agent("5.6.0"),
+            "DMMGamePlayer5-Win/5.6.0 Electron/45.3.3"
+        );
+    }
+
+    #[test]
+    fn client_version_shape() {
+        for valid in ["5.5.28", "5.5", "10.0.0"] {
+            assert!(is_valid_client_version(valid), "{valid}");
+        }
+        for invalid in ["", "5", ".5.5", "5..5", "5.5.28 ", "5.5.28-beta", "v5.5.28"] {
+            assert!(!is_valid_client_version(invalid), "{invalid}");
+        }
+        assert!(is_valid_client_version(CLIENT_VERSION));
+        assert!(is_valid_client_version(ELECTRON_VERSION));
     }
 }

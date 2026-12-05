@@ -64,6 +64,10 @@ pub enum Error {
     AreaBlocked { result_code: i64 },
     #[error("version mismatch local={local} latest={latest}")]
     VersionMismatch { local: String, latest: String },
+    #[error("DMM requires a newer DMM GAME PLAYER result_code={result_code}")]
+    ClientVersionRejected { result_code: i64, detail: String },
+    #[error("client_version invalid: {value}")]
+    ClientVersionInvalid { value: String },
     #[error("DRM token unsupported")]
     DrmUnsupported,
     #[error("exe missing: {}", .0.display())]
@@ -224,6 +228,25 @@ impl Error {
                     "Gakuen Idolmaster must be updated before it can start.\n\nInstalled version: {local}\nRequired version: {latest}\n\nWhat to do:\nOpen DMM GAME PLAYER and update the game, then retry gkms_fl. gkms_fl cannot install game updates."
                 )
             }
+            Error::ClientVersionRejected {
+                result_code,
+                detail,
+            } => {
+                let dmm_message = detail.trim();
+                let dmm_message = if dmm_message.is_empty() {
+                    "No message provided."
+                } else {
+                    dmm_message
+                };
+                format!(
+                    "DMM no longer accepts the DMM GAME PLAYER version that gkms_fl reports.\n\nWhat to do:\n1. Update gkms_fl to the latest release, then retry.\n2. If you already have the latest release, open DMM GAME PLAYER so it updates itself, then set client_version in config.toml beside gkms_fl.exe to the installed DMM GAME PLAYER version and retry.\n\nExample:\nclient_version = \"5.5.28\"\n\nDMM result code: {result_code}\nDMM message: {dmm_message}\n\nMore details are in {log_file} beside gkms_fl.exe."
+                )
+            }
+            Error::ClientVersionInvalid { value } => {
+                format!(
+                    "The client_version value in config.toml is not a DMM GAME PLAYER version.\n\nValue:\n{value}\n\nWhat to do:\nUse the version shown by DMM GAME PLAYER, for example:\nclient_version = \"5.5.28\"\n\nRemove client_version or leave it empty to use the version built into gkms_fl."
+                )
+            }
             Error::DrmUnsupported => {
                 "DMM requires DRM handling that gkms_fl does not support.\n\nWhat to do:\nLaunch the game through DMM GAME PLAYER."
                     .to_string()
@@ -319,6 +342,7 @@ impl Error {
                 | Error::TokenExpired
                 | Error::DeviceAuthRequired
                 | Error::VersionMismatch { .. }
+                | Error::ClientVersionRejected { .. }
                 | Error::DrmUnsupported
         )
     }
@@ -343,6 +367,13 @@ mod tests {
             Error::VersionMismatch {
                 local: "1".into(),
                 latest: "2".into()
+            }
+            .offers_open_dgp()
+        );
+        assert!(
+            Error::ClientVersionRejected {
+                result_code: 912,
+                detail: String::new()
             }
             .offers_open_dgp()
         );

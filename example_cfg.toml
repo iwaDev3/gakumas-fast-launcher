@@ -13,3 +13,10 @@ dmm_proxy = ""
 # Empty or missing file: try %PROGRAMFILES%\DMMGamePlayer\DMMGamePlayer.exe
 #   dmm_path = "C:\\Program Files\\DMMGamePlayer\\DMMGamePlayer.exe"
 dmm_path = ""
+
+# DMM GAME PLAYER version reported to the launch API.
+# Empty or missing: use the version built into gkms_fl.
+# Set this only when DMM rejects gkms_fl as outdated (result_code 912)
+# and a newer DMM GAME PLAYER is installed.
+#   client_version = "5.5.28"
+client_version = ""

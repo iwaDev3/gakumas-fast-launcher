@@ -9,6 +9,7 @@ pub const FILE_NAME: &str = "config.toml";
 pub struct Config {
     pub dmm_proxy: Option<String>,
     pub dmm_path: Option<String>,
+    pub client_version: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -18,6 +19,8 @@ struct RawConfig {
     dmm_proxy: Option<String>,
     #[serde(default)]
     dmm_path: Option<String>,
+    #[serde(default)]
+    client_version: Option<String>,
 }
 
 pub fn exe_dir() -> Option<PathBuf> {
@@ -56,9 +59,18 @@ pub fn parse_config(text: &str) -> Result<Config, Error> {
     if let Some(url) = dmm_proxy.as_deref() {
         ureq::Proxy::new(url).map_err(|_| Error::ProxyInvalid)?;
     }
+    let client_version = normalize_optional(raw.client_version);
+    if let Some(value) = client_version.as_deref()
+        && !crate::dmm::is_valid_client_version(value)
+    {
+        return Err(Error::ClientVersionInvalid {
+            value: value.to_string(),
+        });
+    }
     Ok(Config {
         dmm_proxy,
         dmm_path: normalize_optional(raw.dmm_path),
+        client_version,
     })
 }
 
@@ -152,5 +164,32 @@ mod tests {
             cfg.dmm_path.as_deref(),
             Some(r"C:\Program Files\DMMGamePlayer\DMMGamePlayer.exe")
         );
+    }
+
+    #[test]
+    fn client_version_optional() {
+        assert_eq!(parse_config("").unwrap().client_version, None);
+        assert_eq!(
+            parse_config("client_version = \"\"\n")
+                .unwrap()
+                .client_version,
+            None
+        );
+        let cfg = parse_config("client_version = \"5.6.1\"\n").unwrap();
+        assert_eq!(cfg.client_version.as_deref(), Some("5.6.1"));
+    }
+
+    #[test]
+    fn client_version_invalid() {
+        for text in [
+            "client_version = \"5\"\n",
+            "client_version = \"latest\"\n",
+            "client_version = \"5.5.28 beta\"\n",
+        ] {
+            assert!(
+                matches!(parse_config(text), Err(Error::ClientVersionInvalid { .. })),
+                "{text}"
+            );
+        }
     }
 }

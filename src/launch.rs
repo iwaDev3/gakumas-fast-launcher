@@ -10,6 +10,11 @@ pub(crate) fn versions_match(local: &str, latest: &str) -> bool {
     local == latest
 }
 
+/// The DMM GAME PLAYER version reported to the launch API.
+pub(crate) fn client_version(cfg: &config::Config) -> &str {
+    cfg.client_version.as_deref().unwrap_or(dmm::CLIENT_VERSION)
+}
+
 pub fn run() -> Result<(), Error> {
     diag::init()?;
     let result = run_inner();
@@ -65,11 +70,18 @@ fn run_inner() -> Result<(), Error> {
         device.mac_address, device.hdd_serial, device.motherboard
     ));
 
+    let client_version = client_version(&cfg);
+    match cfg.client_version.as_deref() {
+        Some(v) => diag::info(&format!("client_version {v} (config)")),
+        None => diag::info(&format!("client_version {client_version} (built-in)")),
+    }
+
     let launch = dmm::post_launch(
         &token,
         &install.game_type,
         &device,
         cfg.dmm_proxy.as_deref(),
+        client_version,
     )?;
     drop(token);
     diag::info(&format!(
@@ -103,5 +115,13 @@ mod tests {
         assert!(versions_match("1.0.0", "1.0.0"));
         assert!(!versions_match("1.0.0", "1.0.1"));
         assert!(!versions_match("1.10.1", "1.10.10"));
+    }
+
+    #[test]
+    fn client_version_prefers_config() {
+        let mut cfg = config::Config::default();
+        assert_eq!(client_version(&cfg), dmm::CLIENT_VERSION);
+        cfg.client_version = Some("5.6.1".into());
+        assert_eq!(client_version(&cfg), "5.6.1");
     }
 }

@@ -106,6 +106,18 @@ dmm_path = "C:\\Program Files\\DMMGamePlayer\\DMMGamePlayer.exe"
 
 留空或省略此项，将使用 `%PROGRAMFILES%` 下的默认安装路径。
 
+### `client_version`
+
+可选：向启动 API 报告的 DMM GAME PLAYER 版本。留空或省略时，使用 `gkms_fl` 内置的版本。
+
+DMM 会拒绝低于其要求版本的客户端（`result_code` 912）。当 DMM 提高版本要求时，`gkms_fl` 会跟进更新；如果在更新发布前就被拒绝，可将此项设为已安装的 DMM GAME PLAYER 版本：
+
+```toml
+client_version = "5.5.28"
+```
+
+请填写 DMM GAME PLAYER 的数字版本，而不是 `gkms_fl` 的版本。
+
 ## 致谢
 
 本项目深受 fa0311 的 [DMMGamePlayerFastLauncher](https://github.com/fa0311/DMMGamePlayerFastLauncher) 启发。
