@@ -72,10 +72,10 @@ jobs:
       # Require e.g.
       #
       # Cargo.toml:
-      # version = "0.3.0"
+      # version = "0.4.0"
       #
       # Git tag:
-      # v0.3.0
+      # v0.4.0
       - name: Verify tag matches Cargo.toml version
         shell: pwsh
         run: |
@@ -237,6 +237,14 @@ jobs:
           ---
           '@
           $notes = $notes.Replace("{tag}", $tag)
+
+          # Hand-written notes for this version go above the download table.
+          $notesFile = ".github/release-notes/$tag.md"
+          if (Test-Path $notesFile) {
+            $changes = Get-Content -Raw -Encoding utf8 $notesFile
+            $notes = $changes.TrimEnd() + "`n`n" + $notes
+            Write-Host "Using release notes from $notesFile"
+          }
 
           $draftState = gh release view `
             "$tag" `
