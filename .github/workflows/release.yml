@@ -72,10 +72,10 @@ jobs:
       # Require e.g.
       #
       # Cargo.toml:
-      # version = "0.4.0"
+      # version = "0.4.1"
       #
       # Git tag:
-      # v0.4.0
+      # v0.4.1
       - name: Verify tag matches Cargo.toml version
         shell: pwsh
         run: |
