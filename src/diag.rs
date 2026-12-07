@@ -20,9 +20,13 @@ pub fn file_name() -> &'static str {
     }
 }
 
+/// Where the diagnostic log is written, beside gkms_fl.exe.
+pub fn log_path() -> Option<PathBuf> {
+    Some(crate::config::exe_dir()?.join(file_name()))
+}
+
 pub fn init() -> Result<(), Error> {
-    let dir = crate::config::exe_dir().ok_or(Error::LogPathUnavailable)?;
-    let path = dir.join(file_name());
+    let path = log_path().ok_or(Error::LogPathUnavailable)?;
     let file = File::create(&path).map_err(|source| Error::LogWriteFailed {
         path: path.clone(),
         source,
@@ -73,18 +77,12 @@ fn write_line(level: &str, msg: &str) {
     let result =
         writeln!(&mut log.file, "{} [{level}] {msg}", timestamp()).and_then(|_| log.file.flush());
     if let Err(source) = result {
-        let failure = format!(
-            "The launcher can no longer write to its diagnostic log.\n\nLog file:\n{}\n\nWhat to do:\nMake sure the folder is writable. The launch will continue, but no more diagnostic information can be recorded.\n\nWindows reported:\n{source}",
-            log.path.display()
-        );
+        let lang = crate::notice::Lang::current();
+        let failure = crate::notice::Notice::log_write_failed(lang, &log.path, &source);
         *slot = None;
         drop(slot);
-        report_write_failure(&failure);
+        crate::ui::show(&failure);
     }
-}
-
-fn report_write_failure(message: &str) {
-    crate::ui::warning(message);
 }
 
 fn timestamp() -> String {

@@ -20,7 +20,7 @@ Release binaries are built automatically by GitHub Actions and include GitHub Ar
 * Report the installed DMM GAME PLAYER version to the launch API
 * Optional HTTP or SOCKS5h proxy for the DMM launch API
 * Automatically locate a standard DMM GAME PLAYER installation
-* Show actionable error dialogs when something goes wrong
+* Show actionable error dialogs when something goes wrong, in English, Chinese, or Japanese depending on the Windows display language
 * Offer to open the official DMM GAME PLAYER when an update or re-login is required
 * No background service or installer required
 

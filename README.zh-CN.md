@@ -20,7 +20,7 @@
 * 自动读取并向启动 API 报告已安装的 DMM GAME PLAYER 版本
 * 可为 DMM 启动 API 配置 HTTP 或 SOCKS5h 代理
 * 自动查找按默认方式安装的 DMM GAME PLAYER
-* 出错时显示包含处理建议的对话框
+* 出错时显示包含处理建议的对话框，并根据 Windows 显示语言使用中文、日文或英文
 * 需要更新或重新登录时，可选择打开官方 DMM GAME PLAYER
 * 无需后台服务或安装程序
 

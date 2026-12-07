@@ -1,39 +1,30 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use gkmasfl::notice::{Lang, Notice};
+use gkmasfl::ui::{self, Choice};
+
 fn main() {
     let result = std::panic::catch_unwind(gkmasfl::launch::run);
+    let lang = Lang::current();
     match result {
         Ok(Ok(())) => {}
-        Ok(Err(e)) => handle_error(&e),
+        Ok(Err(e)) => handle_error(&e, lang),
         Err(_) => {
             gkmasfl::diag::error("panic");
-            let log_file = gkmasfl::diag::file_name();
-            show(&format!(
-                "gkms_fl stopped because of an unexpected internal error.\n\nWhat to do:\nRetry once. If the problem happens again, update gkms_fl and include {log_file} when reporting it.\n\nThe log file is beside gkms_fl.exe."
-            ));
+            ui::show(&Notice::panic(lang));
         }
     }
 }
 
-fn handle_error(e: &gkmasfl::error::Error) {
-    if e.offers_open_dgp() {
-        if confirm_open_dgp(&e.user_message()) {
-            let cfg = gkmasfl::config::load().unwrap_or_default();
-            if let Err(spawn_err) =
-                gkmasfl::spawn::spawn_dgp(cfg.dmm_proxy.as_deref(), cfg.dmm_path.as_deref())
-            {
-                show(&spawn_err.user_message());
-            }
-        }
+fn handle_error(e: &gkmasfl::error::Error, lang: Lang) {
+    if ui::show(&e.notice(lang)) != Choice::OpenDgp {
         return;
     }
-    show(&e.user_message());
-}
-
-fn confirm_open_dgp(msg: &str) -> bool {
-    gkmasfl::ui::confirm_open_dgp(msg)
-}
-
-fn show(msg: &str) {
-    gkmasfl::ui::error(msg);
+    let cfg = gkmasfl::config::load().unwrap_or_default();
+    if let Err(spawn_err) =
+        gkmasfl::spawn::spawn_dgp(cfg.dmm_proxy.as_deref(), cfg.dmm_path.as_deref())
+    {
+        gkmasfl::diag::error(&format!("open dgp failed: {spawn_err}"));
+        ui::show(&spawn_err.notice(lang));
+    }
 }

@@ -10,5 +10,6 @@ pub mod dmm;
 pub mod dmm_version;
 pub mod error;
 pub mod launch;
+pub mod notice;
 pub mod spawn;
 pub mod ui;

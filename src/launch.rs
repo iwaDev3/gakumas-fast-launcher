@@ -5,6 +5,7 @@ use crate::diag;
 use crate::dmm;
 use crate::dmm_version;
 use crate::error::Error;
+use crate::notice::Lang;
 use crate::spawn;
 
 pub(crate) fn versions_match(local: &str, latest: &str) -> bool {
@@ -16,7 +17,7 @@ pub fn run() -> Result<(), Error> {
     let result = run_inner();
     match &result {
         Ok(()) => diag::info("done"),
-        Err(e) => diag::error(&format!("{e} | {}", e.user_message())),
+        Err(e) => diag::error(&format!("{e} | {}", e.notice(Lang::En).heading)),
     }
     result
 }
@@ -66,32 +67,35 @@ fn run_inner() -> Result<(), Error> {
         device.mac_address, device.hdd_serial, device.motherboard
     ));
 
-    let client_version = match spawn::resolve_dgp_path(cfg.dmm_path.as_deref()) {
-        Some(exe) => match dmm_version::installed_version(&exe) {
-            Some(version) => {
-                diag::info(&format!(
-                    "dmm client_version {version} from {}",
-                    exe.display()
-                ));
-                version
-            }
+    // The flag records whether the version came from the installed client,
+    // so a rejection can tell the user whether dmm_path may help.
+    let (client_version, version_from_client) =
+        match spawn::resolve_dgp_path(cfg.dmm_path.as_deref()) {
+            Some(exe) => match dmm_version::installed_version(&exe) {
+                Some(version) => {
+                    diag::info(&format!(
+                        "dmm client_version {version} from {}",
+                        exe.display()
+                    ));
+                    (version, true)
+                }
+                None => {
+                    diag::info(&format!(
+                        "dmm client_version {} (fallback: could not read version from {})",
+                        dmm::FALLBACK_CLIENT_VERSION,
+                        exe.display()
+                    ));
+                    (dmm::FALLBACK_CLIENT_VERSION.to_string(), false)
+                }
+            },
             None => {
                 diag::info(&format!(
-                    "dmm client_version {} (fallback: could not read version from {})",
-                    dmm::FALLBACK_CLIENT_VERSION,
-                    exe.display()
+                    "dmm client_version {} (fallback: DMMGamePlayer.exe not found)",
+                    dmm::FALLBACK_CLIENT_VERSION
                 ));
-                dmm::FALLBACK_CLIENT_VERSION.to_string()
+                (dmm::FALLBACK_CLIENT_VERSION.to_string(), false)
             }
-        },
-        None => {
-            diag::info(&format!(
-                "dmm client_version {} (fallback: DMMGamePlayer.exe not found)",
-                dmm::FALLBACK_CLIENT_VERSION
-            ));
-            dmm::FALLBACK_CLIENT_VERSION.to_string()
-        }
-    };
+        };
 
     let launch = dmm::post_launch(
         &token,
@@ -99,7 +103,20 @@ fn run_inner() -> Result<(), Error> {
         &device,
         cfg.dmm_proxy.as_deref(),
         &client_version,
-    )?;
+    )
+    .map_err(|e| match e {
+        Error::ClientVersionRejected {
+            result_code,
+            detail,
+            ..
+        } => Error::ClientVersionRejected {
+            result_code,
+            detail,
+            reported_version: client_version.clone(),
+            version_from_client,
+        },
+        other => other,
+    })?;
     drop(token);
     diag::info(&format!(
         "launch exe={} latest={} admin={}",

@@ -104,6 +104,8 @@ pub fn map_launch_envelope(env: DmmEnvelope<LaunchData>) -> Result<LaunchOk, Err
         return Err(Error::ClientVersionRejected {
             result_code: env.result_code,
             detail,
+            reported_version: String::new(),
+            version_from_client: true,
         });
     }
     if (801..=803).contains(&env.result_code) {
@@ -298,6 +300,7 @@ mod tests {
             Err(Error::ClientVersionRejected {
                 result_code,
                 detail,
+                ..
             }) => {
                 assert_eq!(result_code, 912);
                 assert_eq!(detail, message);
