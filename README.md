@@ -61,6 +61,14 @@ It does **not**:
 
 When one of these operations is required, open the official DMM GAME PLAYER and handle them manually.
 
+## Risk Notice
+
+**DMM account:** `gkms_fl` sends launch requests to DMM directly instead of going through the official DMM GAME PLAYER. DMM does not officially support this, and its requests are not identical to the official client's. There is no guarantee that your DMM account carries **zero risk**: DMM may change its checks at any time and could restrict or lock accounts it considers suspicious.
+
+**Gakumas game account:** `gkms_fl` only starts the game with the same launch parameters DMM issues to the official client. It does not modify game files, read or alter game memory, or communicate with the game servers. In theory, your Gakuen Idolmaster game account and save data are not affected in any way.
+
+Use `gkms_fl` at your own risk.
+
 ## Configuration
 
 Example `config.toml`:
